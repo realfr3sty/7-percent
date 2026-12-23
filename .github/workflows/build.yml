@@ -1,0 +1,68 @@
+name: Build 7 percent (.dmg & .exe)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-macos-dmg:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build 7 percent.dmg
+        shell: bash
+        run: |
+          if [[ -f "packaging/macos/build_macos.sh" ]]; then
+            bash packaging/macos/build_macos.sh
+          else
+            bash "7 percent/packaging/macos/build_macos.sh"
+          fi
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7-percent-macOS-DMG
+          path: |
+            dist/*.dmg
+            7 percent/dist/*.dmg
+
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build 7 percent.exe
+        shell: pwsh
+        run: |
+          if (Test-Path "packaging\windows\build_windows.ps1") {
+            .\packaging\windows\build_windows.ps1
+          } else {
+            & ".\7 percent\packaging\windows\build_windows.ps1"
+          }
+
+      - name: Zip Windows app folder
+        shell: pwsh
+        run: |
+          $distDir = if (Test-Path "dist\7 percent") { "dist\7 percent" } else { "7 percent\dist\7 percent" }
+          Compress-Archive -Path "$distDir\*" -DestinationPath "7-percent-Windows-x64.zip" -Force
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7-percent-Windows-EXE
+          path: 7-percent-Windows-x64.zip
